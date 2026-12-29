@@ -1,8 +1,8 @@
-import * as api from "./sleeper.js";
-import * as E from "./engine.js";
-import * as C from "./claude.js";
+import * as api from "./sleeper.js?v=3";
+import * as E from "./engine.js?v=3";
+import * as C from "./claude.js?v=3";
 
-const USER = "MoonFox", POLL = 5000, STALE = 20000, LOOKAHEAD = 4, SPEND_CAP = 10;
+const VERSION = "3", USER = "MoonFox", POLL = 5000, STALE = 20000, LOOKAHEAD = 4, SPEND_CAP = 10;
 const app = document.getElementById("app");
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
 const h = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const k of kids) if (k != null) e.append(k); return e; };
@@ -18,14 +18,20 @@ async function home(msg) {
   const list = h("div", "", h("p", "dim small", "Looking for your drafts…"));
   show(h("h1", "", "Draft helper"), msg ? h("p", "bar bad", msg) : null, list, link,
     btn("Open draft", () => { const m = link.value.match(/\d{12,}/); m ? open(m[0]) : home("That link has no draft number in it."); }),
-    h("h2", "", "Claude key"), h("p", "dim small", "Stays in this browser. Only sent to Anthropic."), key,
-    h("div", "btns", btn("Save key", () => { if (key.value.trim()) store.set("dh_key", key.value.trim()); home(); }), store.get("dh_key") ? btn("Remove key", () => { store.set("dh_key", null); home(); }) : null));
+    h("h2", "", "Claude key"), h("p", store.get("dh_key") ? "bar good" : "bar warn", store.get("dh_key") ? "Claude is on. Your key is saved on this phone." : "Claude is off. Paste your key below and tap Save key."), h("p", "dim small", "Stays in this browser. Only sent to Anthropic."), key,
+    h("div", "btns", btn("Save key", () => saveKey(key.value.trim())), store.get("dh_key") ? btn("Remove key", () => { store.set("dh_key", null); home(); }) : null), h("p", "note", "Version " + VERSION));
   try {
     const u = await api.getUser(USER), y = new Date().getFullYear();
     const ds = (await Promise.all([y, y - 1].map((s) => api.getUserDrafts(u.user_id, s).catch(() => [])))).flat();
     list.replaceChildren(...(ds.length ? ds.slice(0, 6).map((d) => btn(`${d.metadata?.name || "Draft"} ${d.season}${d.status === "complete" ? " (practice replay)" : ""}`, () => open(d.draft_id), d.status === "complete" ? "" : "main")) : [h("p", "dim small", "No drafts found yet.")]));
     list.querySelectorAll("button").forEach((b) => (b.style.cssText = "width:100%;margin-bottom:8px"));
   } catch { list.replaceChildren(h("p", "bar bad", "Can't reach Sleeper right now.")); }
+}
+
+function saveKey(k) {
+  if (!k) return home("Paste your key in the box first, then tap Save key.");
+  store.set("dh_key", k);
+  home(store.get("dh_key") === k ? null : "Your browser wouldn't save the key. If this is a private or incognito tab, open the page in a regular tab.");
 }
 
 // ---------- load a draft ----------
@@ -158,7 +164,7 @@ function paint() {
     out.push(h("p", "need", h("span", "dim", "Still need: "), need.join(", ") || "nothing, your lineup is full"));
     const math = R.list.slice(0, 3).map((p) => ({ ...p, why: E.plainReason(p, R.nextPick) }));
     const a = S.ai && S.ai.recs.length ? S.ai : null;
-    const label = a ? (S.busy ? "Claude's pick · rechecking" : "Claude's pick") : S.busy ? "Claude is thinking · backup ranking for now" : S.err ? `${S.err} · backup ranking` : !key ? "Backup ranking · no Claude key" : `Early look · Claude weighs in ${LOOKAHEAD} picks out`;
+    const label = a ? (S.busy ? "Claude's pick · rechecking" : "Claude's pick") : S.busy ? "Claude is thinking · backup ranking for now" : S.err ? `${S.err} · backup ranking` : !key ? "Claude is off · backup math only" : `Early look · Claude weighs in ${LOOKAHEAD} picks out`;
     out.push(h("div", "who", h("span", "", label), S.spend ? h("span", "", `$${S.spend.toFixed(2)}`) : null));
     out.push(...(a ? a.recs : math).map(rec));
     if (a) {
@@ -166,7 +172,8 @@ function paint() {
       if (a.wait) out.push(h("p", "note", a.wait));
       out.push(h("div", "btns", btn("Why?", () => ask("Why the top pick over the first backup? Be honest about how close it is.")), btn("What if I wait?", () => ask("What do I risk if I pass on your top pick and take the first backup, then come back to that position next time?"))));
       if (S.chat) out.push(h("p", "ans", S.chat));
-    } else if (key && R.picksAway > LOOKAHEAD && !S.busy) out.push(h("div", "btns", btn("Ask Claude now", () => { maybeAsk(true); paint(); })));
+    } else if (!key) out.push(h("div", "btns", btn("Turn on Claude", () => home(), "main")));
+    else if (key && R.picksAway > LOOKAHEAD && !S.busy) out.push(h("div", "btns", btn("Ask Claude now", () => { maybeAsk(true); paint(); })));
   }
   if (S.replay) out.push(h("div", "btns", btn("Next pick", () => step(1)), btn("Skip to my next turn", () => { const n = S.myPicks.find((p) => p > S.currentPick); step(n ? n - S.currentPick : S.all.length); })));
   const done = R.picksAway == null, open = S.showTeam || done, g = h("div", "ros");

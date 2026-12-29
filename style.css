@@ -9,7 +9,7 @@ p{margin:0}
 .need{margin-top:8px;font-size:18px;font-weight:600}.need .dim{font-weight:400}
 .now .away{color:var(--go)}
 .bar{border-radius:10px;padding:12px;margin:10px 0;font-size:16px}
-.bar.bad{background:#3a1d1a;color:var(--bad)}.bar.warn{background:#33270f;color:var(--warn)}
+.bar.good{background:#14301f;color:var(--go)}.bar.bad{background:#3a1d1a;color:var(--bad)}.bar.warn{background:#33270f;color:var(--warn)}
 .who{display:flex;justify-content:space-between;font-size:14px;color:var(--dim);margin:16px 0 6px}
 .rec{padding:12px 0;border-top:1px solid var(--line)}
 .rec.one{background:var(--card);border:1px solid var(--go);border-radius:14px;padding:14px}
