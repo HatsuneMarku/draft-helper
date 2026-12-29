@@ -154,6 +154,8 @@ function paint() {
   else {
     out.push(h("p", "away", R.picksAway === 0 ? "Your pick" : R.picksAway === 1 ? "1 pick away" : `${R.picksAway} picks away`));
     out.push(h("p", "dim small", `You pick at ${R.nowPick}${R.nextPick ? `, then ${R.nextPick}` : ", your last"}`));
+    const need = [...new Set(R.roster.open)].map((x) => { const n = R.roster.open.filter((y) => y === x).length; return n > 1 ? `${n} ${x}` : x; });
+    out.push(h("p", "need", h("span", "dim", "Still need: "), need.join(", ") || "nothing, your lineup is full"));
     const math = R.list.slice(0, 3).map((p) => ({ ...p, why: E.plainReason(p, R.nextPick) }));
     const a = S.ai && S.ai.recs.length ? S.ai : null;
     const label = a ? (S.busy ? "Claude's pick · rechecking" : "Claude's pick") : S.busy ? "Claude is thinking · backup ranking for now" : S.err ? `${S.err} · backup ranking` : !key ? "Backup ranking · no Claude key" : `Early look · Claude weighs in ${LOOKAHEAD} picks out`;
@@ -167,10 +169,11 @@ function paint() {
     } else if (key && R.picksAway > LOOKAHEAD && !S.busy) out.push(h("div", "btns", btn("Ask Claude now", () => { maybeAsk(true); paint(); })));
   }
   if (S.replay) out.push(h("div", "btns", btn("Next pick", () => step(1)), btn("Skip to my next turn", () => { const n = S.myPicks.find((p) => p > S.currentPick); step(n ? n - S.currentPick : S.all.length); })));
-  const g = h("div", "ros");
+  const done = R.picksAway == null, open = S.showTeam || done, g = h("div", "ros");
+  if (!done) { const t = btn(open ? "Hide my team" : "Show my team", () => { S.showTeam = !S.showTeam; paint(); }); t.setAttribute("aria-expanded", String(!!open)); out.push(h("div", "btns", t)); }
   for (const r of R.roster.rows) g.append(h("span", "s", r.slot), r.player ? h("span", "", r.player.name) : h("span", "o", "Open"), h("span", "b", r.player?.bye ? `bye ${r.player.bye}` : ""));
   for (const p of R.roster.bench) g.append(h("span", "s", "Bench"), h("span", "", `${p.name} ${p.pos}`), h("span", "b", p.bye ? `bye ${p.bye}` : ""));
-  out.push(g);
+  if (open) out.push(g);
   if (S.source !== "live") out.push(h("p", "note", `Projections: ${S.source}.`));
   if (S.noByes) out.push(h("p", "note", "Bye weeks couldn't be loaded."));
   out.push(h("div", "btns", btn("Back", () => home())));

@@ -6,6 +6,7 @@ p{margin:0}
 .dim{color:var(--dim)}.small{font-size:14px}
 .top{display:flex;justify-content:space-between;font-size:14px;color:var(--dim)}
 .away{font-size:36px;font-weight:650;line-height:1.1;margin:10px 0 2px}
+.need{margin-top:8px;font-size:18px;font-weight:600}.need .dim{font-weight:400}
 .now .away{color:var(--go)}
 .bar{border-radius:10px;padding:12px;margin:10px 0;font-size:16px}
 .bar.bad{background:#3a1d1a;color:var(--bad)}.bar.warn{background:#33270f;color:var(--warn)}
