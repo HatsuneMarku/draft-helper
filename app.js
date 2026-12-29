@@ -1,8 +1,8 @@
-import * as api from "./sleeper.js?v=4";
-import * as E from "./engine.js?v=4";
-import * as C from "./claude.js?v=4";
+import * as api from "./sleeper.js?v=5";
+import * as E from "./engine.js?v=5";
+import * as C from "./claude.js?v=5";
 
-const VERSION = "4", USER = "MoonFox", POLL = 5000, STALE = 20000, LOOKAHEAD = 4, SPEND_CAP = 10;
+const VERSION = "5", USER = "MoonFox", POLL = 5000, STALE = 20000, LOOKAHEAD = 4, SPEND_CAP = 10;
 const app = document.getElementById("app");
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
 const h = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const k of kids) if (k != null) e.append(k); return e; };
@@ -12,7 +12,7 @@ let S = null, timer = null, lock = null;
 
 // ---------- home ----------
 async function home(msg) {
-  clearInterval(timer); S = null;
+  clearInterval(timer); S = null; store.set("dh_open", null);
   const key = h("input"); key.type = "password"; key.placeholder = store.get("dh_key") ? "Key saved on this phone" : "Paste your Anthropic key"; key.autocomplete = "off"; key.setAttribute("aria-label", "Anthropic key");
   const link = h("input"); link.placeholder = "Or paste a Sleeper draft link"; link.setAttribute("aria-label", "Sleeper draft link");
   const list = h("div", "", h("p", "dim small", "Looking for your drafts…"));
@@ -36,10 +36,12 @@ function saveKey(k) {
 
 // ---------- load a draft ----------
 const slotsFrom = (s) => Object.entries({ qb: "QB", rb: "RB", wr: "WR", te: "TE", flex: "FLEX", super_flex: "SUPER_FLEX", k: "K", def: "DEF", bn: "BN" }).flatMap(([k, v]) => Array(Number(s["slots_" + k]) || 0).fill(v));
-async function open(id) {
+async function open(id, was) {
   app.replaceChildren(h("p", "dim", "Loading the draft…"));
   try {
     const [draft, picks, me] = await Promise.all([api.getDraft(id), api.getPicks(id), api.getUser(USER)]);
+    if (was && !was.replay && draft.status === "complete") return home(); // the draft ended while we were away
+    if (was) preview(id, was, draft, picks);
     if (draft.type === "auction") return home("Auction drafts aren't supported.");
     const league = draft.league_id ? await api.getLeague(draft.league_id).catch(() => null) : null;
     const [proj, sched, past] = await Promise.all([api.getProjections(draft.season), api.getSchedule(draft.season).catch(() => []), draft.league_id ? api.getPastDrafts(draft.league_id).catch(() => []) : []]);
@@ -49,22 +51,43 @@ async function open(id) {
       slots: slotsFrom(set), scoringNote: scoring ? `${scoring.rec ?? 0} per catch, ${scoring.pass_td} per passing touchdown` : "standard full PPR",
       players: E.buildPlayers(proj.rows, scoring, E.byesFromSchedule(sched)), source: proj.source, noByes: !sched.length,
       habits: E.habitsFrom(past), userBySlot: Object.fromEntries(Object.entries(draft.draft_order || {}).map(([u, s]) => [s, u])),
-      mySlot: (draft.draft_order || {})[me.user_id] || null, all: picks, replay: draft.status === "complete", cursor: 0, status: draft.status,
+      mySlot: (draft.draft_order || {})[me.user_id] || was?.slot || null, all: picks, replay: draft.status === "complete", cursor: 0, status: draft.status,
       ok: Date.now(), spend: Number(store.get("dh_spend_" + id)) || 0, ai: null, busy: null, err: null, chat: null, retryAt: 0,
     };
     if (S.replay) for (const p of S.players.values()) p.inj = null; // today's injuries don't belong in an old draft
     S.rep = E.replacementLevels(S.players, S.slots, S.order.teams);
     if (!S.mySlot) return chooseSlot();
-    start();
+    start(was);
   } catch (e) { home("Couldn't load that draft. " + e.message); }
 }
 function chooseSlot() {
   app.replaceChildren(h("h1", "", "Which draft spot is yours?"), h("p", "dim small", "Sleeper hasn't set it yet."), h("div", "slots", ...Array.from({ length: S.order.teams }, (_, i) => btn(String(i + 1), () => { S.mySlot = i + 1; start(); }))));
 }
-function start() {
+// ---------- pick up where we left off after a reload ----------
+const read = (k) => { try { return JSON.parse(store.get(k)); } catch { return null; } };
+const remember = () => store.set("dh_open", JSON.stringify({ id: S.id, slot: S.mySlot, replay: S.replay, cursor: S.cursor, at: Date.now() }));
+const saveAi = () => { const a = S.ai; store.set("dh_ai_" + S.id, a && JSON.stringify({ ...a, recs: a.recs.map((p) => ({ id: p.id, name: p.name, pos: p.pos, team: p.team, bye: p.bye, why: p.why })) })); };
+// Claude's last pick, shown while the rest loads. Checked against Sleeper's live picks first.
+function preview(id, was, draft, picks) {
+  const a = read("dh_ai_" + id), set = draft.settings, made = was.replay ? picks.filter((p) => p.pick_no <= was.cursor) : picks;
+  if (!a || !was.slot) return;
+  const gone = new Set(made.map((p) => p.player_id)), next = E.picksForSlot(was.slot, { teams: set.teams, rounds: set.rounds, type: draft.type, reversal: set.reversal_round || 0 }).find((p) => p > made.length);
+  const recs = a.recs.filter((p) => !gone.has(p.id));
+  if (next !== a.forPick || !recs.length) return;
+  const n = next - made.length - 1;
+  show(h("p", "away", n ? `${n} pick${n > 1 ? "s" : ""} away` : "Your pick"), h("div", "who", h("span", "", "Claude's last pick · still loading")), ...recs.map(rec));
+}
+function restoreAi() {
+  const a = read("dh_ai_" + S.id);
+  if (!a) return;
+  S.ai = { ...a, recs: a.recs.filter((p) => S.players.has(p.id)).map((p) => ({ ...S.players.get(p.id), why: p.why })) };
+}
+
+function start(was) {
   S.myPicks = E.picksForSlot(S.mySlot, S.order);
-  if (S.replay) S.cursor = Math.max(0, S.myPicks[0] - 1 - LOOKAHEAD);
-  setPicks(S.all); update(); keepAwake();
+  if (S.replay) S.cursor = was ? was.cursor : Math.max(0, S.myPicks[0] - 1 - LOOKAHEAD);
+  if (was) restoreAi();
+  remember(); setPicks(S.all); update(); keepAwake();
   clearInterval(timer); timer = setInterval(tick, POLL);
 }
 
@@ -82,21 +105,21 @@ function setPicks(all) {
   }
   for (let i = 1; i <= S.order.teams; i++) S.teamsBySlot[i] ||= { user: S.userBySlot[i], counts: {} };
 }
-let polling = false;
+let polling = false, turn = 0;
 async function tick() {
   if (!S || document.hidden) return;
   if (S.replay) return paint();
   if (polling) return paint();
   polling = true;
-  const s = S;
+  const s = S, t = ++turn;
   try {
     const p = await api.getPicks(s.id);
-    if (S !== s) return;
+    if (S !== s || t !== turn) return;
     // A shorter list is either an undo by the commissioner or a stale reply. Accept it only if it repeats.
     if (p.length < s.all.length && s.short !== p.length) s.short = p.length;
     else { s.short = null; s.ok = Date.now(); if (p.length !== s.all.length || p.at(-1)?.player_id !== s.all.at(-1)?.player_id) setPicks(p); }
-  } catch { /* the "not live" bar covers this */ } finally { polling = false; }
-  if (S === s) update();
+  } catch { /* the "not live" bar covers this */ } finally { if (t === turn) polling = false; }
+  if (S === s && t === turn) update();
 }
 const boardState = () => ({ players: S.players, taken: S.taken, mine: S.mine, slots: S.slots, teams: S.order.teams, rounds: S.order.rounds, currentPick: S.currentPick, myPicks: S.myPicks, rep: S.rep });
 
@@ -135,6 +158,7 @@ function maybeAsk(force) {
     if (!recs.length) throw new Error("Claude's answer didn't match the board");
     s.chat = null;
     s.ai = { recs, had: recs.length, read: r.value.read, wait: r.value.can_wait, forPick: job.forPick, atPick: job.atPick, board, raw: r.value };
+    saveAi();
   }).catch((e) => { if (S === s && s.busy === job) { s.err = e.name === "AbortError" || e === "slow" ? "Claude is slow" : e.message; s.retryAt = Date.now() + (e.status === 401 ? 6e5 : 8000); } })
     .finally(() => { clearTimeout(kill); if (S === s && s.busy === job) { s.busy = null; update(); } });
 }
@@ -192,10 +216,22 @@ function paint() {
   app.className = R.picksAway === 0 ? "now" : "";
   app.replaceChildren(...out);
 }
-function step(n) { S.cursor = Math.min(S.all.length, S.cursor + n); setPicks(S.all); update(); }
+function step(n) { S.cursor = Math.min(S.all.length, S.cursor + n); remember(); setPicks(S.all); update(); }
 
 // ---------- phone behavior ----------
 async function keepAwake() { try { lock = await navigator.wakeLock?.request("screen"); } catch {} }
-document.addEventListener("visibilitychange", () => { if (!document.hidden && S) { keepAwake(); tick(); } });
+let left = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { left = Date.now(); return; }
+  if (!S) return;
+  // The phone may have frozen anything in progress, so start fresh instead of waiting for it.
+  if (Date.now() - left > 5000) {
+    polling = false;
+    if (S.busy) { S.busy.ctl.abort(); S.busy = null; }
+    if (S.retryAt - Date.now() < 10000) S.retryAt = 0;
+  }
+  remember(); keepAwake(); tick();
+});
 window.addEventListener("online", tick);
-home();
+const was = read("dh_open");
+if (was && was.id && Date.now() - was.at < 12 * 3600e3) open(was.id, was); else home();

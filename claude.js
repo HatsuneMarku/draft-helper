@@ -1,6 +1,6 @@
 // Asks Claude for the pick. The key lives only in this browser and goes only to api.anthropic.com.
-import { POS, slotForPick, fillsStarter } from "./engine.js?v=4";
-import { LESSONS } from "./lessons.js?v=4";
+import { POS, slotForPick, fillsStarter } from "./engine.js?v=5";
+import { LESSONS } from "./lessons.js?v=5";
 
 export const MODEL = "claude-opus-5-6";
 const PRICE = { in: 4, out: 20, write: 5, read: 0.2 }; // dollars per million tokens, checked 2026-12-29
