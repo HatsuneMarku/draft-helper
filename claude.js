@@ -1,6 +1,6 @@
 // Asks Claude for the pick. The key lives only in this browser and goes only to api.anthropic.com.
-import { POS, slotForPick, fillsStarter } from "./engine.js?v=3";
-import { LESSONS } from "./lessons.js?v=3";
+import { POS, slotForPick, fillsStarter } from "./engine.js?v=4";
+import { LESSONS } from "./lessons.js?v=4";
 
 export const MODEL = "claude-opus-5-6";
 const PRICE = { in: 4, out: 20, write: 5, read: 0.2 }; // dollars per million tokens, checked 2026-12-29
@@ -24,8 +24,8 @@ const SCHEMA = {
   properties: {
     pick: { $ref: "#/$defs/rec" },
     backups: { type: "array", items: { $ref: "#/$defs/rec" } },
-    read: { type: "string", description: "One short sentence on what the board is doing right now." },
-    can_wait: { type: "string", description: "One short sentence: which position or player can wait until his next pick, and why." },
+    read: { type: "string", description: "What the board is doing right now, in 12 words or fewer." },
+    can_wait: { type: "string", description: "Which position can wait until his next pick, and why, in 12 words or fewer." },
   },
   $defs: { rec: { type: "object", additionalProperties: false, required: ["id", "why"], properties: { id: { type: "string" }, why: { type: "string" } } } },
 };
@@ -98,7 +98,7 @@ export async function askPick(key, board, signal) {
 }
 export async function askFollowUp(key, board, answer, question, signal) {
   const b = base(board);
-  b.messages.push({ role: "assistant", content: JSON.stringify(answer) }, { role: "user", content: question + "\n\nAnswer in plain text, no formatting, under 60 words." });
+  b.messages.push({ role: "assistant", content: JSON.stringify(answer) }, { role: "user", content: question + "\n\nAnswer in plain text, no formatting, under 45 words." });
   b.output_config = { effort: "low" };
   return call(key, b, signal);
 }

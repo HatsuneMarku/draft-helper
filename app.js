@@ -1,8 +1,8 @@
-import * as api from "./sleeper.js?v=3";
-import * as E from "./engine.js?v=3";
-import * as C from "./claude.js?v=3";
+import * as api from "./sleeper.js?v=4";
+import * as E from "./engine.js?v=4";
+import * as C from "./claude.js?v=4";
 
-const VERSION = "3", USER = "MoonFox", POLL = 5000, STALE = 20000, LOOKAHEAD = 4, SPEND_CAP = 10;
+const VERSION = "4", USER = "MoonFox", POLL = 5000, STALE = 20000, LOOKAHEAD = 4, SPEND_CAP = 10;
 const app = document.getElementById("app");
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
 const h = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const k of kids) if (k != null) e.append(k); return e; };
@@ -148,6 +148,8 @@ async function ask(q) {
 }
 
 // ---------- screen ----------
+// "Amon-Ra St. Brown" -> "St. Brown", "James Cook III" -> "Cook", "Los Angeles Rams" -> "Rams"
+const short = (p) => { const w = p.name.replace(/ (Jr\.|Sr\.|II|III|IV)$/, "").split(" "); return p.pos === "DEF" ? w.at(-1) : w.slice(1).join(" ") || p.name; };
 function rec(p, i) {
   return h("div", "rec" + (i === 0 ? " one" : ""), h("div", "n", h("span", "", p.name), h("span", "", `${p.pos} ${p.team}${p.bye ? " · bye " + p.bye : ""}`)), h("p", "why", p.why));
 }
@@ -170,7 +172,10 @@ function paint() {
     if (a) {
       if (a.read) out.push(h("p", "note", a.read));
       if (a.wait) out.push(h("p", "note", a.wait));
-      out.push(h("div", "btns", btn("Why?", () => ask("Why the top pick over the first backup? Be honest about how close it is.")), btn("What if I wait?", () => ask("What do I risk if I pass on your top pick and take the first backup, then come back to that position next time?"))));
+      if (a.recs[1]) {
+        const [x, y] = a.recs, [m, n] = short(x) === short(y) ? [x.name, y.name] : [short(x), short(y)];
+        out.push(h("div", "btns", btn(`${m} or ${n}?`, () => ask(`Compare ${x.name} and ${y.name} for his team right now. Say who you'd take, how close it is, and the one thing that would change your mind.`))));
+      }
       if (S.chat) out.push(h("p", "ans", S.chat));
     } else if (!key) out.push(h("div", "btns", btn("Turn on Claude", () => home(), "main")));
     else if (key && R.picksAway > LOOKAHEAD && !S.busy) out.push(h("div", "btns", btn("Ask Claude now", () => { maybeAsk(true); paint(); })));
