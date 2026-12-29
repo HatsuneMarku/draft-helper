@@ -1,0 +1,30 @@
+:root{color-scheme:dark;--bg:#111315;--card:#1b1e21;--ink:#f2f3f4;--dim:#a3a9af;--line:#2e3338;--go:#7fd1a0;--warn:#f0b45c;--bad:#ff9a8c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 24px)}
+p{margin:0}
+.dim{color:var(--dim)}.small{font-size:14px}
+.top{display:flex;justify-content:space-between;font-size:14px;color:var(--dim)}
+.away{font-size:36px;font-weight:650;line-height:1.1;margin:10px 0 2px}
+.now .away{color:var(--go)}
+.bar{border-radius:10px;padding:12px;margin:10px 0;font-size:16px}
+.bar.bad{background:#3a1d1a;color:var(--bad)}.bar.warn{background:#33270f;color:var(--warn)}
+.who{display:flex;justify-content:space-between;font-size:14px;color:var(--dim);margin:16px 0 6px}
+.rec{padding:12px 0;border-top:1px solid var(--line)}
+.rec.one{background:var(--card);border:1px solid var(--go);border-radius:14px;padding:14px}
+.rec.one+.rec{border-top:0}
+.n{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:20px;font-weight:600}
+.one .n{font-size:27px;line-height:1.15}
+.n span+span{font-size:15px;font-weight:400;color:var(--dim);white-space:nowrap}
+.why{margin-top:4px;color:#d5d9dc;font-size:16px}.one .why{font-size:18px}
+.note{font-size:15px;color:var(--dim);margin-top:10px}
+.btns{display:flex;gap:8px;margin:14px 0}
+button{flex:1;min-height:46px;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+button.main{background:var(--go);color:#0c1a12;border-color:var(--go);font-weight:600}
+button:focus-visible,input:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+input{width:100%;min-height:46px;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:6px 0 10px}
+.ans{background:var(--card);border-radius:10px;padding:12px;font-size:17px;margin-bottom:12px}
+.ros{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:4px 8px;font-size:15px;border-top:1px solid var(--line);padding-top:12px}
+.ros .s,.ros .b{color:var(--dim)}.ros .o{color:var(--warn)}
+h1{font-size:24px;margin:8px 0 12px}h2{font-size:17px;margin:22px 0 4px}
+.slots{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
