@@ -6,6 +6,7 @@ const USER = "MoonFox", POLL = 5000, STALE = 20000, LOOKAHEAD = 4, SPEND_CAP = 1
 const app = document.getElementById("app");
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
 const h = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const k of kids) if (k != null) e.append(k); return e; };
+const show = (...kids) => app.replaceChildren(...kids.filter((k) => k != null));
 const btn = (t, f, cls) => { const b = h("button", cls, t); b.type = "button"; b.onclick = f; return b; };
 let S = null, timer = null, lock = null;
 
@@ -15,7 +16,7 @@ async function home(msg) {
   const key = h("input"); key.type = "password"; key.placeholder = store.get("dh_key") ? "Key saved on this phone" : "Paste your Anthropic key"; key.autocomplete = "off"; key.setAttribute("aria-label", "Anthropic key");
   const link = h("input"); link.placeholder = "Or paste a Sleeper draft link"; link.setAttribute("aria-label", "Sleeper draft link");
   const list = h("div", "", h("p", "dim small", "Looking for your drafts…"));
-  app.replaceChildren(h("h1", "", "Draft helper"), msg ? h("p", "bar bad", msg) : null, list, link,
+  show(h("h1", "", "Draft helper"), msg ? h("p", "bar bad", msg) : null, list, link,
     btn("Open draft", () => { const m = link.value.match(/\d{12,}/); m ? open(m[0]) : home("That link has no draft number in it."); }),
     h("h2", "", "Claude key"), h("p", "dim small", "Stays in this browser. Only sent to Anthropic."), key,
     h("div", "btns", btn("Save key", () => { if (key.value.trim()) store.set("dh_key", key.value.trim()); home(); }), store.get("dh_key") ? btn("Remove key", () => { store.set("dh_key", null); home(); }) : null));
@@ -45,6 +46,7 @@ async function open(id) {
       mySlot: (draft.draft_order || {})[me.user_id] || null, all: picks, replay: draft.status === "complete", cursor: 0, status: draft.status,
       ok: Date.now(), spend: Number(store.get("dh_spend_" + id)) || 0, ai: null, busy: null, err: null, chat: null, retryAt: 0,
     };
+    if (S.replay) for (const p of S.players.values()) p.inj = null; // today's injuries don't belong in an old draft
     S.rep = E.replacementLevels(S.players, S.slots, S.order.teams);
     if (!S.mySlot) return chooseSlot();
     start();
